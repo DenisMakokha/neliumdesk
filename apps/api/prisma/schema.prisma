@@ -1,0 +1,130 @@
+// This is your Prisma schema file,
+// learn more about it at https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  name          String
+  password_hash String
+  role          String    @default("REQUESTER")
+  teamId        String?
+  team          Team?     @relation(fields: [teamId], references: [id])
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  // Relations
+  tickets_created    Ticket[]  @relation("Requester")
+  tickets_assigned   Ticket[]  @relation("Assignee")
+  comments           Comment[]
+  attachments        Attachment[]
+  audit_logs         AuditLog[]
+}
+
+model Team {
+  id          String    @id @default(uuid())
+  name        String    @unique
+  description String?
+  createdAt   DateTime  @default(now())
+  
+  // Relations
+  users       User[]
+  tickets     Ticket[]
+}
+
+model Category {
+  id          String    @id @default(uuid())
+  name        String    @unique
+  color       String?
+  createdAt   DateTime  @default(now())
+  
+  // Relations
+  tickets     Ticket[]
+}
+
+model Priority {
+  id          String    @id @default(uuid())
+  name        String    @unique
+  level       Int
+  color       String?
+  createdAt   DateTime  @default(now())
+  
+  // Relations
+  tickets     Ticket[]
+}
+
+model Ticket {
+  id              String    @id @default(uuid())
+  title           String
+  description     String?
+  status          String @default("NEW")
+  requesterId     String
+  requester       User      @relation("Requester", fields: [requesterId], references: [id])
+  assigneeId      String?
+  assignee        User?     @relation("Assignee", fields: [assigneeId], references: [id])
+  teamId          String
+  team            Team      @relation(fields: [teamId], references: [id])
+  categoryId      String?
+  category        Category? @relation(fields: [categoryId], references: [id])
+  priorityId      String?
+  priority        Priority? @relation(fields: [priorityId], references: [id])
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  resolvedAt      DateTime?
+  
+  // Relations
+  comments        Comment[]
+  attachments      Attachment[]
+  audit_logs      AuditLog[] @relation("TicketAuditLogs")
+}
+
+model Comment {
+  id           String    @id @default(uuid())
+  content      String
+  ticketId     String
+  ticket       Ticket    @relation(fields: [ticketId], references: [id])
+  authorId     String
+  author       User      @relation(fields: [authorId], references: [id])
+  is_internal  Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  
+  // Relations
+  audit_logs   AuditLog[] @relation("CommentAuditLogs")
+}
+
+model Attachment {
+  id               String    @id @default(uuid())
+  filename         String
+  original_name    String
+  mime_type        String
+  file_size        Int
+  ticketId         String
+  ticket           Ticket    @relation(fields: [ticketId], references: [id])
+  uploadedById     String
+  uploadedBy       User      @relation(fields: [uploadedById], references: [id])
+  createdAt        DateTime  @default(now())
+}
+
+model AuditLog {
+  id           String    @id @default(uuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id])
+  action       String
+  table        String
+  record_id    String
+  old_values   String?
+  new_values   String?
+  createdAt    DateTime  @default(now())
+  
+  // Relations for audit logs
+  ticket       Ticket?   @relation("TicketAuditLogs", fields: [record_id], references: [id])
+  comment      Comment?  @relation("CommentAuditLogs", fields: [record_id], references: [id])
+}
